@@ -38,30 +38,64 @@ const PREGUNTA = {
 const DIAS_NOMBRE = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const mayuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-// Parte un texto en mensajes de máximo 80 caracteres (límite de Kommo), sin cortar palabras.
+// Largo como lo cuenta Kommo: en unidades de texto, donde un emoji cuenta 2 o más (no 1).
+const largo = (t) => String(t).length;
+
+// Parte un texto en mensajes de máximo 80 caracteres (límite de Kommo) cortando solo donde se lee natural:
+// 1) entre líneas, 2) entre frases (. ? ! o emoji), 3) después de una coma o dos puntos, 4) entre palabras,
+// pero nunca separando "3:30 p. m.", "el lunes 19", "$60.000" ni "Av. 6 Norte".
 function partir(texto) {
-  if ([...String(texto)].length <= MAX_TEXTO) return [String(texto)];
-  // Primero se corta entre frases: después de . ? ! o un emoji, cuando sigue una frase nueva (mayúscula, ¿, ¡).
-  // "a. m." no se corta porque después viene minúscula. Solo una frase muy larga se corta por palabras.
-  const frases = String(texto).split(/(?<=[.?!]|\p{Extended_Pictographic})\s+(?=[¿¡\p{Lu}\p{Extended_Pictographic}])/u);
-  if (frases.length > 1) return empacarFrases(frases.flatMap((f) => ([...f].length <= MAX_TEXTO ? [f] : porPalabras(f))));
-  return porPalabras(texto);
+  const t = String(texto).trim();
+  if (largo(t) <= MAX_TEXTO) return [t];
+  const mensajes = [];
+  for (const linea of t.split('\n').map((l) => l.trim()).filter(Boolean)) {
+    const frases = linea.split(/(?<=[.?!]|\p{Extended_Pictographic})\s+(?=[¿¡\p{Lu}\p{Extended_Pictographic}\d])/u);
+    const partes = frases.flatMap((f) => (largo(f) <= MAX_TEXTO ? [f] : porComas(f)));
+    // Las frases de una misma línea se juntan con espacio; las líneas distintas, con salto de línea.
+    const delaLinea = empacarFrases(partes);
+    const ultimo = mensajes[mensajes.length - 1];
+    if (ultimo !== undefined && delaLinea.length === 1 && largo(`${ultimo}\n${delaLinea[0]}`) <= MAX_TEXTO) mensajes[mensajes.length - 1] = `${ultimo}\n${delaLinea[0]}`;
+    else mensajes.push(...delaLinea);
+  }
+  return mensajes;
 }
 
+// Una frase muy larga: primero después de comas o dos puntos; si un trozo sigue muy largo, por palabras.
+function porComas(frase) {
+  const trozos = frase.split(/(?<=[,:;])\s+/);
+  if (trozos.length > 1) return empacarFrases(trozos.flatMap((t) => (largo(t) <= MAX_TEXTO ? [t] : porPalabras(t))));
+  return porPalabras(frase);
+}
+
+// Por palabras, sin separar lo que se lee junto: el espacio de esas expresiones se vuelve "pegado" mientras se corta.
+const PEGADO = ' ';
+const JUNTOS = [
+  /(\d)\s+([ap]\.)\s+(m\.)/g, // 3:30 p. m.
+  /\b([ap]\.)\s+(m\.)/g, // a. m.
+  /\b(las?|el|los|del|al|a|de|y|o|u)\s+(?=\S)/gi, // "a las", "el lunes": la palabrita va con lo que sigue
+  /\b(lunes|martes|miércoles|jueves|viernes|sábado|domingo|mañana|hoy)\s+(\d)/gi, // "lunes 19"
+  /\b(Av\.|Cra\.|Cl\.|No\.|#)\s+/g, // direcciones
+];
 function porPalabras(texto) {
+  let t = String(texto);
+  for (const r of JUNTOS) t = t.replace(r, (m) => m.replace(/\s+/g, PEGADO));
   const partes = [];
-  for (const linea of String(texto).split('\n')) {
-    let actual = '';
-    for (const palabra of linea.split(' ')) {
-      const prueba = actual ? `${actual} ${palabra}` : palabra;
-      if ([...prueba].length > MAX_TEXTO && actual) {
-        partes.push(actual);
-        actual = palabra;
-      } else actual = prueba;
-    }
-    if (actual) partes.push(actual);
+  let actual = '';
+  for (const palabra of t.split(' ')) {
+    const prueba = actual ? `${actual} ${palabra}` : palabra;
+    if (largo(prueba) > MAX_TEXTO && actual) {
+      partes.push(actual);
+      actual = palabra;
+    } else actual = prueba;
   }
-  return partes;
+  if (actual) partes.push(actual);
+  // Si algo pegado quedó más largo que el límite, se corta por sus espacios normales.
+  return partes.flatMap((p) => (largo(p) <= MAX_TEXTO ? [p] : p.split(PEGADO).reduce((acc, w) => {
+    const ultimo = acc[acc.length - 1];
+    if (ultimo !== undefined && largo(`${ultimo} ${w}`) <= MAX_TEXTO) acc[acc.length - 1] = `${ultimo} ${w}`;
+    else acc.push(w);
+    return acc;
+  }, []))).map((p) => p.split(PEGADO).join(' '));
 }
 
 // Termina en punto sin duplicarlo ("11:30 a. m." ya lo trae).
@@ -88,7 +122,7 @@ function empacarFrases(frases) {
   const mensajes = [];
   for (const f of frases) {
     const ultimo = mensajes[mensajes.length - 1];
-    if (ultimo !== undefined && [...`${ultimo} ${f}`].length <= MAX_TEXTO) mensajes[mensajes.length - 1] = `${ultimo} ${f}`;
+    if (ultimo !== undefined && largo(`${ultimo} ${f}`) <= MAX_TEXTO) mensajes[mensajes.length - 1] = `${ultimo} ${f}`;
     else mensajes.push(f);
   }
   return mensajes;
@@ -100,7 +134,7 @@ function empacar(lineas) {
   for (const linea of lineas) {
     const ultimo = mensajes[mensajes.length - 1];
     const junto = `${ultimo}\n${linea}`;
-    if (ultimo !== undefined && [...junto].length <= MAX_TEXTO) mensajes[mensajes.length - 1] = junto;
+    if (ultimo !== undefined && largo(junto) <= MAX_TEXTO) mensajes[mensajes.length - 1] = junto;
     else mensajes.push(linea);
   }
   return mensajes;
@@ -486,7 +520,7 @@ function crearConversacionLibre(agenda, { ia = null, memoria = null, agente = nu
     const d = s.datos;
     try {
       const cita = agenda.reservar(
-        { servicio: s.servicio, fecha: d.fecha, hora: d.hora, cliente: d.nombre, telefono: d.telefono, vehiculo: d.vehiculo, placa: d.placa, kommoLead: s.lead },
+        { servicio: s.servicio, fecha: d.fecha, hora: d.hora, cliente: d.nombre, telefono: d.telefono, vehiculo: d.vehiculo, placa: d.placa, notas: d.notas, kommoLead: s.lead },
         { origen: 'BOT' }
       );
       // Si venía de "Reprogramar" en el recordatorio, la cita recordada queda cancelada.
@@ -555,7 +589,7 @@ function crearConversacionLibre(agenda, { ia = null, memoria = null, agente = nu
   }
 
   // Revisa los datos y decide qué decir. "s" ya trae los datos combinados.
-  function decidir(s, avance, { conPregunta = false } = {}) {
+  function decidir(s, avance, { conPregunta = false, retomada = false } = {}) {
     const momento = ahora(reloj());
     const d = { ...s.datos };
     const excluir = Array.isArray(s.rechazadas) ? s.rechazadas : [];
@@ -603,7 +637,12 @@ function crearConversacionLibre(agenda, { ia = null, memoria = null, agente = nu
     const faltan = CAMPOS.filter((c) => !d[c]);
     if (faltan.length) {
       const sinAvance = avance ? 0 : (s.sinAvance || 0) + 1;
-      if (sinAvance >= MAX_SIN_AVANCE) return asesor('', 'no_entendio');
+      // Si ya está agendando (dio algún dato), se le vuelve a pedir lo que falta, con otras palabras, hasta 3 veces.
+      // Si no ha dado ningún dato, el mensaje no es para agendar: se corta.
+      const yaEmpezo = Boolean(d.nombre || d.vehiculo || d.placa || d.fecha || d.hora);
+      // (Si el bot se había apagado y el cliente escribe algo que no es la cita, sigue callado.)
+      if (sinAvance >= (yaEmpezo && !retomada ? 4 : MAX_SIN_AVANCE)) return asesor('', 'no_entendio');
+      const insistir = sinAvance ? ['Me falta ese dato para agendarte.', 'Ya casi queda lista tu cita.', 'Solo me falta eso.'][(sinAvance - 1) % 3] : '';
       const sig = marcarSaludo({ ...s, datos: d, preguntando: faltan[0], confirmando: false, sinAvance });
 
       // Solo falta el día y/o la hora: se sugiere UN turno (el más temprano, o el más cercano a la hora que dijo).
@@ -623,7 +662,7 @@ function crearConversacionLibre(agenda, { ia = null, memoria = null, agente = nu
       } else {
         pregunta = PREGUNTA[faltan[0]];
       }
-      return esperar(sig, [[saludo, pregunta].filter(Boolean).join(' ')]);
+      return esperar(sig, [[saludo, insistir, pregunta].filter(Boolean).join(' ')]);
     }
 
     // Con todos los datos y el turno libre, se agenda de una vez y se le confirma al cliente.
@@ -639,7 +678,7 @@ function crearConversacionLibre(agenda, { ia = null, memoria = null, agente = nu
     const vigente = Boolean(estado) && (!ultimo || Date.now() - ultimo < 24 * 60 * 60 * 1000);
     const veniaApagado = Boolean(estado && estado.cerrada && vigente);
     const s = estado && estado.modo === 'libre' && vigente
-      ? { ...estado, datos: { ...estado.datos }, cerrada: false, sinAvance: 0 }
+      ? { ...estado, datos: { ...estado.datos }, cerrada: false, sinAvance: estado.cerrada ? 0 : estado.sinAvance || 0 }
       : {
           modo: 'libre',
           lead: lead ? String(lead) : null,
@@ -836,7 +875,7 @@ function crearConversacionLibre(agenda, { ia = null, memoria = null, agente = nu
       } else {
         // "Me interesa", "quiero agendar", "info"… sin datos: no se corta, se le piden los datos (siempre hacia agendar).
         const interes = !cambio && /\b(me interesa|interesad[oa]|quiero|quisiera|informacion|info|agendar|agendo|separar|cupo|como hago|como es)\b/.test(t);
-        r = decidir(s, cambio || Boolean(respuesta) || interes, { conPregunta: Boolean(respuesta) && !cambio });
+        r = decidir(s, cambio || Boolean(respuesta) || interes, { conPregunta: Boolean(respuesta) && !cambio, retomada: veniaApagado });
       }
       if (respuesta && r.estado === 'esperar') {
         const antes = [r.acuse, ...r.handlers.map((h) => h.params.value)].filter(Boolean);

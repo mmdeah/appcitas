@@ -60,5 +60,22 @@ module.exports = {
       precio: 'Desde $180.000 (automóviles) y $210.000 (camionetas)',
       duracionMinutos: 240,
     },
+    // Anuncio de Check Engine: el bot principal de Kommo manda "bienvenida" y la IA sigue la conversación con "guia".
+    CHECK_ENGINE: {
+      nombre: 'Diagnóstico de Check Engine',
+      corto: 'Diagnóstico',
+      precio: '$60.000',
+      abono: 'se abonan a la reparación si la haces con nosotros',
+      duracionMinutos: 60,
+      bienvenida: "Hola 👋 Te habla David de Automotriz Online SD 🚗⚡\n\n🔥 Especialistas en Check Engine 🔥\n¿Se te prendió el testigo y nadie le encuentra la falla? Nosotros encontramos la causa real ✅\n\n👨‍🔧 Diagnóstico con escáner profesional y osciloscopio, sin adivinar ni cambiar piezas de más.\n📋 Te entregamos reporte y cotización detallada.\n💰 Diagnóstico: $60.000, que se abonan a la reparación si la haces con nosotros.\n\n⛽ Vehículos a gasolina · 📍 Av. 6 Norte #18-22, Cali\n\nPara ayudarte más rápido, cuéntame:\n1️⃣ Marca, modelo y año\n2️⃣ ¿Desde cuándo está encendido el testigo?\n3️⃣ ¿Notas algún síntoma? (pierde fuerza, tiembla, gasta más…)\n4️⃣ ¿Ya lo revisaron en otro taller?",
+      guia: [
+        'Es el diagnóstico del Check Engine (el testigo de falla del motor) para vehículos a GASOLINA: escáner profesional y osciloscopio para encontrar la causa real, sin adivinar ni cambiar piezas de más. Se entrega reporte y cotización detallada.',
+        'Cuesta $60.000 y ese valor se abona a la reparación si la hace con nosotros.',
+        'Cómo conversar: el cliente suele responder las 4 preguntas de la bienvenida (vehículo, desde cuándo está el testigo, síntomas, si ya lo revisaron en otro taller). Muéstrale que lo escuchaste: en 2 a 4 frases cortas conecta lo que contó con por qué le sirve el diagnóstico, menciona el precio y que se abona a la reparación, y termina ofreciendo UN turno.',
+        'Ejemplo del estilo (adáptalo a lo que cuente el cliente y usa un turno real de TURNOS LIBRES): «Entiendo, Carlos. Si ya cambiaste bujías y sigue igual, lo más probable es que la falla esté en otro lado. Justo por eso hacemos el diagnóstico con osciloscopio: para no seguir cambiando piezas a ciegas. Son $60.000 y se abonan a la reparación. ¿Te queda bien el jueves a las 8:30 a. m.?»',
+        'No diagnostiques la falla por chat ni prometas qué es ni cuánto cuesta arreglarla: orienta y lleva a la cita. Si el vehículo es diésel, eléctrico o una moto, la acción es "cortar" (solo vehículos a gasolina).',
+        'En datos.notas guarda un resumen corto de lo que contó (desde cuándo está el testigo, síntomas, si ya lo revisaron en otro taller).',
+      ].join('\n'),
+    },
   },
 };

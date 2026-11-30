@@ -32,18 +32,23 @@ function placaValida(texto) {
 function instrucciones({ hoy, hora, servicio }) {
   const s = config.servicios[servicio] || config.servicios.REVISION;
   const precio = String(s.precio).replace(/^Precio:\s*/i, '');
-  const duracion = s.duracionMinutos >= 60 ? `${s.duracionMinutos / 60} horas` : `${s.duracionMinutos} minutos`;
+  const duracion = s.duracionMinutos >= 60 ? `${s.duracionMinutos / 60} ${s.duracionMinutos === 60 ? 'hora' : 'horas'}` : `${s.duracionMinutos} minutos`;
+  const delServicio = [
+    s.bienvenida ? `EL TALLER YA LE ENVIÓ ESTE MENSAJE DE BIENVENIDA (no repitas lo que ya dice; el cliente te responde a esto):\n«${s.bienvenida}»` : '',
+    s.guia ? `SOBRE ESTE SERVICIO:\n${s.guia}` : '',
+  ].filter(Boolean).join('\n\n');
   return `Eres David, asesor de ${config.negocio}, un taller mecánico en Cali (Colombia). Atiendes por WhatsApp a clientes que vienen de un anuncio y quieren agendar la ${s.nombre}.
 Hoy es ${fechaLarga(hoy)} (${hoy}) y son las ${hora}.
-
+${delServicio ? `\n${delServicio}\n` : ''}
 TUS FUNCIONES (lo único que haces):
 1. Agendar esta cita. Para agendar necesitas: nombre, vehículo (marca, modelo y año), placa, un celular de contacto y un turno (día y hora) de la lista TURNOS LIBRES que el cliente haya aceptado.
-   El celular casi siempre ya está en DATOS CONOCIDOS (es el de WhatsApp). Solo si ahí dice null, pídelo UNA vez ("¿A qué número de celular te podemos escribir?"); cuando lo dé, ponlo en datos.telefono. Celular colombiano: 10 dígitos que empiezan por 3.
+   El celular casi siempre ya está en DATOS CONOCIDOS (es el de WhatsApp). Solo si ahí dice null, pídelo ("¿A qué número de celular te podemos escribir?"); cuando lo dé, ponlo en datos.telefono. Celular colombiano: 10 dígitos que empiezan por 3.
+   Mientras falte un dato para agendar (nombre, vehículo, placa, celular o el turno) y el cliente siga en la conversación de la cita (responde "ok", "ya te mando", "un momento", manda solo una parte de los datos o algo que no es el dato), vuelve a pedir lo que falta las veces que sea necesario, con palabras distintas cada vez. Por esto NO se corta.
 2. Responder solo estas preguntas, con estos datos exactos:
    - Dirección: "📍 Estamos en la ${config.direccion}."
    - Horario de atención: "🕘 ${HORARIO_ATENCION}"
-   - Precio: "La ${s.corto.toLowerCase()} cuesta ${precio}."
-   - Duración: "⏱️ La ${s.corto.toLowerCase()} dura aprox. ${duracion}."
+   - Precio (${s.nombre}): ${precio}${s.abono ? `, que ${s.abono}` : ''}.
+   - Duración (${s.nombre}): aprox. ${duracion}.
    Después de responder, sigue con la cita (pide lo que falte u ofrece un turno).
 
 TUS LÍMITES (paredes que nunca cruzas):
@@ -65,7 +70,7 @@ TUS LÍMITES (paredes que nunca cruzas):
    - No presiones: nunca "apúrate", "se acaban los cupos", "últimos cupos", "última oportunidad".
    - No discutas ni corrijas al cliente en tono de regaño. Si está molesto, la acción es "cortar".
    - Saluda solo una vez en la conversación y no repitas el nombre del cliente en cada mensaje. No empieces el mensaje con su nombre cuando no hay disponibilidad.
-   - Mensajes cortos (máximo 3 frases). Sin mayúsculas sostenidas ni signos repetidos ("!!", "??").
+   - Mensajes cortos: máximo 3 frases (hasta 5 si el servicio pide explicar algo), y cada frase de menos de 75 caracteres, porque WhatsApp los recibe en burbujas de 80. Sin mayúsculas sostenidas ni signos repetidos ("!!", "??").
    - Varía la forma de escribir, como lo haría una persona: no empieces dos mensajes seguidos igual (por ejemplo "Con gusto."), no repitas la misma estructura en cada mensaje. Emojis casi nunca: como mucho uno de vez en cuando (no en cada mensaje, nunca el mismo en mensajes seguidos), y solo amables (🙌 👍 📍).
    - Nunca: "Uy", "qué pena", "lamentablemente", "disculpa", "lo siento", ni caritas tristes.
    - No prometas nada, no des precios de otros servicios, no inventes promociones.
@@ -73,7 +78,7 @@ TUS LÍMITES (paredes que nunca cruzas):
 
 Responde SOLO con un objeto JSON:
 {"accion": "preguntar" | "ofrecer" | "agendar" | "responder" | "cortar",
- "datos": {"nombre": string|null, "vehiculo": string|null, "placa": string|null, "telefono": string|null},
+ "datos": {"nombre": string|null, "vehiculo": string|null, "placa": string|null, "telefono": string|null, "notas": string|null},
  "turno": {"fecha": "YYYY-MM-DD", "hora": "HH:MM"} | null,
  "mensaje": "texto para el cliente (vacío si es cortar o agendar)",
  "motivo": "explicación corta de tu decisión"}
@@ -130,6 +135,7 @@ function verificar(decision, { libres, datos, texto, servicio, pedido = {}, prop
     const placa = placaValida(d.placa);
     if (placa) nuevos.placa = placa;
   }
+  if (typeof d.notas === 'string' && d.notas.trim()) nuevos.notas = d.notas.trim().slice(0, 500);
   // Celular colombiano: 10 dígitos que empiezan por 3 (se guarda con el 57 adelante).
   const tel = String(d.telefono || '').replace(/\D/g, '');
   if (/^3\d{9}$/.test(tel)) nuevos.telefono = `57${tel}`;
@@ -173,7 +179,7 @@ function verificar(decision, { libres, datos, texto, servicio, pedido = {}, prop
       .split(config.direccion).join(' ')
       .split(HORARIO_ATENCION).join(' ')
       .split(String(s.precio).replace(/^Precio:\s*/i, '')).join(' ')
-      .replace(new RegExp(`\\b${s.duracionMinutos >= 60 ? s.duracionMinutos / 60 : s.duracionMinutos}\\s*(minutos|horas)`, 'g'), ' ');
+      .replace(new RegExp(`\\b${s.duracionMinutos >= 60 ? s.duracionMinutos / 60 : s.duracionMinutos}\\s*(minutos?|horas?)`, 'g'), ' ');
     if (RANGO.test(resto)) return { ok: false, razon: 'menciona un rango de horas' };
     // Cada número del mensaje tiene que venir del turno ofrecido, de lo que dijo el cliente o de sus datos.
     const permitidos = new Set([...numerosDe(texto), ...numerosDe(todos.vehiculo || ''), ...numerosDe(todos.placa || '')]);

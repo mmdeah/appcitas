@@ -109,6 +109,12 @@ function crearKommo({ secreto = process.env.KOMMO_SECRET, token = process.env.KO
       body: JSON.stringify({ status_id: Number(etapa), pipeline_id: Number(config.kommo.embudo) }),
     });
 
+  // Etapas del embudo con su número (para armar los bots de Kommo).
+  async function etapas() {
+    const embudo = await api(`/api/v4/leads/pipelines/${Number(config.kommo.embudo)}`);
+    return (embudo?._embedded?.statuses || []).map((e) => ({ id: e.id, nombre: e.name }));
+  }
+
   // Número de una etapa del embudo buscándola por su nombre (sin importar mayúsculas ni tildes).
   async function etapaPorNombre(nombre) {
     const limpio = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
@@ -130,6 +136,7 @@ function crearKommo({ secreto = process.env.KOMMO_SECRET, token = process.env.KO
     leadsEnEtapa,
     moverLead,
     etapaPorNombre,
+    etapas,
     verificar: (jwt) => verificarToken(jwt, secreto),
     direccionDeRetornoValida,
     contactoDelLead,

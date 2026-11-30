@@ -36,7 +36,7 @@ function paraKommo(r) {
   }
   const texto = pregunta.params.value.replace(/\s*Toca una opción 👇$/, '');
   const juntos = `${acuse}\n${texto}`;
-  const cabeza = [...juntos].length <= MAX_TEXTO ? [mostrar(juntos)] : [mostrar(acuse), mostrar(texto)];
+  const cabeza = juntos.length <= MAX_TEXTO ? [mostrar(juntos)] : [mostrar(acuse), mostrar(texto)];
   const opciones = pregunta.params.buttons.map((b, i) => `${NUMEROS[i]} ${b}`).join('\n');
   return { data: { ...r.data, estado: 'botones' }, handlers: [...cabeza, ...antes, mostrar(opciones)] };
 }

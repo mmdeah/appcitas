@@ -277,7 +277,10 @@ async function atender(req, res) {
   if (metodo === 'GET' && ruta === '/bot') {
     const hoy = db.prepare(`SELECT count(*) AS n, sum(aprobada = 0) AS frenadas FROM decisiones WHERE date(creado, '-5 hours') = ?`).get(ahora().fecha);
     const fallas = db.prepare(`SELECT count(*) AS n FROM decisiones WHERE razon LIKE 'la IA no respondió%' AND creado >= datetime('now', '-1 day')`).get();
+    // Etapas de Kommo con su número (si Kommo no responde, la página sale igual sin la lista).
+    const etapasKommo = kommo.activo && kommo.etapas ? await kommo.etapas().catch(() => []) : [];
     return html(res, 200, vistasBot.botConfig({
+      etapasKommo,
       ajustes: ajustes.actuales(),
       estado: { iaActiva: ia.activa, modelo: process.env.OPENROUTER_MODEL, recordatorios: recordatorios.activo },
       instrucciones: instruccionesIA({ hoy: ahora().fecha, hora: ahora().hora, servicio: 'REVISION' }),

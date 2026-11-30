@@ -86,7 +86,7 @@ function tarjetaPensamiento({ aprobada, accion, turno, motivo, razon, datos }) {
 }
 
 // ---------- Configuración ----------
-function botConfig({ ajustes, estado, instrucciones, aviso, errores = [], estadisticas }) {
+function botConfig({ ajustes, estado, instrucciones, aviso, errores = [], estadisticas, etapasKommo = [] }) {
   const a = ajustes;
   const opcion = (valor, actual, texto) => `<option value="${valor}"${String(valor) === String(actual) ? ' selected' : ''}>${texto}</option>`;
   const numero = (id, etiqueta, valor, min, max, ayuda) =>
@@ -162,6 +162,11 @@ ${estadisticas.fallasIA >= 3 ? `<p class="alerta mal">⚠️ La IA no pudo respo
   <div class="acciones"><span></span><button class="boton" type="submit">Guardar cambios</button></div>
 </form>
 
+${etapasKommo.length ? `<section class="tarjeta">
+  <h2>Etapas de Kommo</h2>
+  <p class="sub">El número de cada etapa del embudo, por si lo necesitas para configurar un bot.</p>
+  <ul class="lista-paredes">${etapasKommo.map((e) => `<li><b>${esc(e.nombre)}</b>: ${esc(e.id)}</li>`).join('')}</ul>
+</section>` : ''}
 <section class="tarjeta reglas-bot">
   <h2>Sus paredes</h2>
   <p class="sub">Lo que la app revisa en <b>cada</b> decisión de la IA antes de enviarla. Si algo no cumple, no se envía y el bot se calla: el chat queda para ti.</p>
