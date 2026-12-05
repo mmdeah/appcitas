@@ -40,7 +40,8 @@ test('mensajes largos: cada burbuja cabe en 80 (contando emojis como Kommo) y no
 test('check engine: es un servicio con precio que se abona, bienvenida y guía para la IA', () => {
   const s = config.servicios.CHECK_ENGINE;
   assert.equal(s.precio, '$60.000');
-  assert.match(s.bienvenida, /Especialistas en Check Engine/);
+  assert.match(s.bienvenida, /¿Se te prendió el Check Engine\? 🚨/);
+  assert.match(s.bienvenida, /nombre, vehículo y placa/);
   const t = instrucciones({ hoy: '2026-11-30', hora: '09:00', servicio: 'CHECK_ENGINE' });
   assert.match(t, /EL TALLER YA LE ENVIÓ ESTE MENSAJE DE BIENVENIDA/);
   assert.match(t, /Precio \(Diagnóstico de Check Engine\): \$60\.000, que se abonan a la reparación/);
