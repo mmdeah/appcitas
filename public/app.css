@@ -409,22 +409,29 @@ main:has(.sec-chat) { min-height: 100dvh; padding-bottom: 0; }
 .burbuja.david { align-self: flex-end; background: var(--acento); color: var(--sobre-acento); border-bottom-right-radius: 4px; white-space: pre-wrap; }
 .sec-turno .burbuja.cliente { background: var(--tarjeta); border: 1px solid var(--linea); }
 .burbuja.error { align-self: flex-start; background: var(--mal-tenue); color: var(--mal); }
-.sec-vacio { display: flex; flex-direction: column; gap: 6px; padding: 8vh 0 4vh; text-align: center; max-width: 46ch; margin-inline: auto; }
+.sec-vacio { display: flex; flex-direction: column; gap: 6px; padding: 8vh 0 4vh; text-align: center; margin-inline: auto; font-size: 1.25rem; font-weight: 600; }
 .cuenta { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--naranja); color: var(--tarjeta); font-size: 0.78rem; text-align: center; }
 .cuenta[hidden], .sec-ejemplos[hidden], .sec-mic[hidden], #opcion-voz[hidden] { display: none; }
 
 .sec-pie { position: sticky; bottom: 0; background: var(--fondo); padding: 10px 0 14px; display: flex; flex-direction: column; gap: 8px; z-index: 3; }
-.sec-estado { min-height: 1.4em; font-size: 0.9rem; color: var(--suave); }
+.sec-estado:empty { display: none; }
+.sec-estado { font-size: 0.9rem; color: var(--suave); }
 .sec-ejemplos { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 .sec-ejemplos .chip-boton { font-size: 0.9rem; padding: 9px 14px; }
 .sec-enviar { display: flex; gap: 8px; align-items: flex-end; margin: 0; }
 .sec-enviar textarea { flex: 1; min-width: 0; min-height: 52px; resize: none; padding: 14px; border: 1px solid var(--linea); border-radius: 16px; background: var(--tarjeta); color: var(--tinta); font: inherit; }
-.sec-enviar .boton { min-height: 52px; border-radius: 16px; }
-.sec-mic { flex: none; display: inline-grid; place-items: center; width: 60px; height: 60px; margin-bottom: -4px; border: 0; border-radius: 50%; background: var(--acento); color: var(--sobre-acento); cursor: pointer; }
-.sec-mic .ico { width: 28px; height: 28px; }
-.sec-mic.escuchando { background: var(--rojo); color: var(--tarjeta); }
-.sec-opciones { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 16px; font-size: 0.86rem; color: var(--suave); }
-.sec-opciones form { margin: 0; }
+.sec-redondo { flex: none; display: inline-grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 1px solid var(--acento); border-radius: 50%; background: var(--acento); color: var(--sobre-acento); cursor: pointer; }
+.sec-redondo .ico { width: 26px; height: 26px; }
+/* Con la caja vacía manda el micrófono; con texto, el botón de enviar. */
+.sec-enviar textarea:placeholder-shown ~ #boton-enviar { display: none; }
+.sec-enviar textarea:not(:placeholder-shown) ~ .sec-mic { background: var(--tarjeta); color: var(--acento); border-color: var(--linea); }
+.sec-enviar .sec-mic.escuchando { background: var(--rojo); border-color: var(--rojo); color: var(--tarjeta); }
+.sec-titulo { display: flex; align-items: center; gap: 8px; }
+.sec-titulo form { margin: 0; }
+.sec-icono { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--suave); cursor: pointer; }
+.sec-icono:hover { background: var(--hundido); }
+.sec-icono:has(:focus-visible) { outline: 2px solid var(--acento); }
+.sec-icono input:checked ~ .ico:nth-of-type(2), .sec-icono input:not(:checked) ~ .ico:nth-of-type(1) { display: none; }
 
 .propuesta { margin: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--linea); border-radius: 14px; background: var(--tarjeta); scroll-margin-top: 16px; }
 .propuesta.pendiente { border-color: var(--naranja); }
@@ -450,9 +457,13 @@ main:has(.sec-chat) { min-height: 100dvh; padding-bottom: 0; }
 @keyframes escuchar { 0%, 100% { box-shadow: 0 0 0 0 var(--rojo-tenue); } 50% { box-shadow: 0 0 0 10px var(--rojo-tenue); } }
 
 @media (max-width: 760px) {
+  .sec-titulo { width: 100%; }
+  .sec-titulo h1 { margin-right: auto; }
   .nav form { flex: 1; min-width: 0; }
   .nav-item { width: auto; flex: 1; min-width: 0; }
   .nav form .nav-item { width: 100%; }
   main:has(.sec-chat) { min-height: calc(100dvh - 68px - env(safe-area-inset-bottom)); }
   .sec-pie { bottom: calc(64px + env(safe-area-inset-bottom)); padding-bottom: 10px; }
 }
+.propuesta .botones { gap: 8px; }
+.propuesta .boton { padding-inline: 12px; }

@@ -49,7 +49,6 @@
   const mic = $('mic');
   const leer = $('leer');
   const estado = $('estado');
-  const botonEnviar = $('boton-enviar');
   const decir = (t) => { estado.textContent = t; };
   const alFinal = () => scrollTo(0, document.documentElement.scrollHeight);
   const ultimo = () => Number(chat.lastElementChild?.dataset.id) || 0;
@@ -98,7 +97,7 @@
         if (r.mensajes.length) alFinal();
         if (!r.trabajando) break;
       } catch {
-        if (++fallas > 5) { decir('Sin conexión. Recarga la página para ver la respuesta.'); break; }
+        if (++fallas > 5) { decir('Sin conexión. Recarga la página.'); break; }
       }
       await new Promise((listo) => setTimeout(listo, 1000));
     }
@@ -114,7 +113,6 @@
       if (!r.ok) return decir(r.error);
       caja.value = '';
       dictado = false;
-      botonEnviar.classList.add('secundario');
       ajustar();
       decir('Pensando…');
       vigilar();
@@ -140,14 +138,13 @@
     caja.value = `Corrige la propuesta ${enlace.dataset.corregir}: `;
     ajustar();
     caja.focus();
-    decir('Di o escribe qué hay que cambiar.');
   });
 
   // ---------- Dictado ----------
   const Reconocedor = window.SpeechRecognition || window.webkitSpeechRecognition;
   alFinal();
   if (!Reconocedor) {
-    decir('Este navegador no permite dictar. Ábrela en Chrome para hablarle.');
+    decir('Para dictar, abre en Chrome.');
     return;
   }
   mic.hidden = false;
@@ -168,7 +165,7 @@
       ajustar();
     };
     escucha.onerror = (e) => {
-      falla = { 'not-allowed': 'Permite el micrófono para esta página y vuelve a tocar.', 'no-speech': 'No te escuché. Toca y habla otra vez.', network: 'El dictado necesita conexión a internet.', aborted: '' }[e.error] ?? 'No pude escuchar. Inténtalo otra vez.';
+      falla = { 'not-allowed': 'Permite el micrófono y vuelve a tocar.', 'no-speech': 'No te escuché.', network: 'Sin internet.', aborted: '' }[e.error] ?? 'No pude escuchar.';
     };
     escucha.onend = () => {
       escucha = null;
@@ -176,8 +173,7 @@
       if (!oido) return decir(falla);
       dictado = true;
       // Nunca se envía solo: David lee lo que se entendió y toca Enviar.
-      botonEnviar.classList.remove('secundario');
-      decir('Revisa el texto. Si está bien, toca Enviar; si no, corrígelo o toca el micrófono para agregar más.');
+      decir('Revisa y envía');
     };
     try {
       escucha.start();

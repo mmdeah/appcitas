@@ -34,23 +34,22 @@ function tarjeta(p, { volver = '' } = {}) {
   const cuerpo = whatsapp
     ? abierta
       ? `<label class="oculto" for="texto-${p.id}">Mensaje para el cliente</label>
-    <textarea id="texto-${p.id}" name="texto" rows="6" data-mensaje>${esc(p.args.texto)}</textarea>
-    <p class="suave prop-nota">Para ${esc(p.args.telefono.replace(/^57(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3'))}. Puedes corregirlo antes de abrir WhatsApp.</p>`
+    <textarea id="texto-${p.id}" name="texto" rows="6" data-mensaje>${esc(p.args.texto)}</textarea>`
       : `<p class="prop-mensaje">${esc(p.args.texto)}</p>`
     : `<dl class="prop-datos">${filas.map((f) => `<div><dt>${esc(f.campo)}</dt><dd>${f.antes === undefined ? '' : `<s>${esc(f.antes)}</s> <span aria-hidden="true">→</span> `}<b>${esc(f.valor)}</b></dd></div>`).join('')}</dl>`;
   const botones = whatsapp
-    ? `<a class="boton" data-whatsapp="${esc(p.args.telefono)}" href="${esc(enlaceWhatsApp(p.args.telefono, p.args.texto || ''))}" target="_blank" rel="noopener">Abrir WhatsApp</a>
+    ? `<a class="boton" data-whatsapp="${esc(p.args.telefono)}" href="${esc(enlaceWhatsApp(p.args.telefono, p.args.texto || ''))}" target="_blank" rel="noopener">WhatsApp</a>
       ${accion('enviado', 'Ya lo envié', 'secundario')}
-      ${accion('rechazar', 'Descartar', 'secundario')}`
-    : `${p.estado === 'fallo' && p.forzable ? accion('forzar', 'Hacerlo de todos modos', '') : accion('aprobar', p.estado === 'fallo' ? 'Intentar de nuevo' : 'Aprobar', '')}
+      ${accion('rechazar', 'Quitar', 'secundario')}`
+    : `${p.estado === 'fallo' && p.forzable ? accion('forzar', 'Hacerlo igual', '') : accion('aprobar', p.estado === 'fallo' ? 'Reintentar' : 'Aprobar', '')}
       <a class="boton secundario" href="/secretaria?corregir=${p.id}#final" data-corregir="${p.id}">Corregir</a>
       ${accion('rechazar', 'Rechazar', 'secundario')}`;
   return `<form class="propuesta ${tono}" id="p${p.id}" method="post" action="/secretaria/propuestas/${p.id}/${whatsapp ? 'texto' : 'aprobar'}" data-propuesta>
-  <div class="prop-cabeza"><b>${esc(titulo)}</b><span class="chip ${tono}">${whatsapp && p.estado === 'pendiente' ? 'Por enviar' : nombre}</span></div>
-  ${sujeto ? `<p class="prop-sujeto">${sujeto.placa ? `<span class="placa">${esc(sujeto.placa)}</span> ` : ''}${esc(sujeto.texto)}</p>` : ''}
+  <div class="prop-cabeza"><b>${esc(titulo)}</b>${p.estado === 'pendiente' ? '' : `<span class="chip ${tono}">${whatsapp && p.estado === 'hecha' ? 'Enviado' : nombre}</span>`}</div>
+  ${sujeto ? `<p class="prop-sujeto">${sujeto.placa ? `<span class="placa">${esc(sujeto.placa)}</span> ` : ''}${esc(sujeto.texto)}${whatsapp ? ` · ${esc(p.args.telefono.replace(/^57(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3'))}` : ''}</p>` : ''}
   ${cuerpo}
   ${aviso && abierta && !p.resultado ? `<p class="alerta ojo">${esc(aviso)}</p>` : ''}
-  ${p.resultado ? `<p class="${p.estado === 'fallo' ? 'alerta mal' : 'suave prop-nota'}">${esc(p.resultado)}</p>` : ''}
+  ${p.resultado && (p.estado === 'fallo' || (p.estado === 'hecha' && !whatsapp)) ? `<p class="${p.estado === 'fallo' ? 'alerta mal' : 'suave prop-nota'}">${esc(p.resultado)}</p>` : ''}
   ${abierta ? `<div class="botones">${botones}</div>` : ''}
   ${volver ? `<input type="hidden" name="volver" value="${volver}">` : ''}
 </form>`;
@@ -76,18 +75,22 @@ const correccion = (id) => `Corrige la propuesta ${id}: `;
 
 function chat({ mensajes, estado, pendientes, error, corregir }) {
   const faltan = [
-    ...(estado.iaActiva ? [] : ['la IA (OPENROUTER_API_KEY y OPENROUTER_MODEL)']),
-    ...(estado.tallerActivo ? [] : ['la app del taller (TALLER_API_URL y TALLER_API_KEY)']),
+    ...(estado.iaActiva ? [] : ['la IA']),
+    ...(estado.tallerActivo ? [] : ['la app del taller']),
   ];
   return pagina(
     'Secretaria',
     `<section class="cabeza">
-  <h1>Secretaria</h1>
+  <div class="sec-titulo">
+    <h1>Secretaria</h1>
+    <label class="sec-icono" id="opcion-voz" title="Leer en voz alta" hidden><input class="oculto" type="checkbox" id="leer" checked>${icono('voz')}${icono('silencio')}<span class="oculto">Leer en voz alta</span></label>
+    <form method="post" action="/secretaria/nueva"><button class="sec-icono" type="submit" title="Charla nueva">${icono('mas')}<span class="oculto">Charla nueva</span></button></form>
+  </div>
   ${pestanas('chat', pendientes)}
 </section>
-${faltan.length ? `<p class="alerta ojo">Falta conectar ${faltan.join(' y ')} en las variables de Railway.${estado.iaActiva ? ' Mientras tanto solo ve la agenda de citas.' : ''}</p>` : ''}
+${faltan.length ? `<p class="alerta ojo">Falta conectar ${faltan.join(' y ')} en Railway.</p>` : ''}
 <section class="sec-chat" id="chat" aria-live="polite" data-trabajando="${estado.trabajando ? 1 : 0}">
-  ${mensajes.length ? '' : `<div class="sec-vacio" id="vacio"><p><b>¿Qué necesitas?</b></p><p class="suave">Toca el micrófono y habla, o escribe. Puedo buscar cualquier vehículo, dejar cambios listos para que los apruebes y redactar mensajes a los clientes.</p></div>`}
+  ${mensajes.length ? '' : `<div class="sec-vacio" id="vacio"><p>¿Qué necesitas?</p></div>`}
   ${mensajes.map(mensaje).join('')}
 </section>
 <div class="sec-pie" id="final">
@@ -97,13 +100,9 @@ ${faltan.length ? `<p class="alerta ojo">Falta conectar ${faltan.join(' y ')} en
   <form method="post" action="/secretaria/mensaje" class="sec-enviar" id="enviar">
     <label class="oculto" for="texto">Mensaje para la secretaria</label>
     <textarea id="texto" name="texto" rows="1" maxlength="4000" placeholder="Escribe o dicta" required${corregir ? ' autofocus' : ''}>${corregir ? correccion(corregir) : ''}</textarea>
-    <button class="boton secundario" type="submit" id="boton-enviar">Enviar</button>
-    <button class="sec-mic" type="button" id="mic" aria-pressed="false" hidden>${icono('microfono')}<span class="oculto">Hablar</span></button>
+    <button class="sec-redondo" type="submit" id="boton-enviar">${icono('enviar')}<span class="oculto">Enviar</span></button>
+    <button class="sec-redondo sec-mic" type="button" id="mic" aria-pressed="false" hidden>${icono('microfono')}<span class="oculto">Hablar</span></button>
   </form>
-  <div class="sec-opciones">
-    <label class="radio" id="opcion-voz" hidden><input type="checkbox" id="leer" checked> Leer las respuestas en voz alta</label>
-    <form method="post" action="/secretaria/nueva"><button class="enlace suave" type="submit">Empezar otra charla</button></form>
-  </div>
 </div>`,
     { activo: 'secretaria', guion: '/secretaria.js' }
   );
@@ -114,7 +113,7 @@ const porAprobar = ({ lista }) =>
     'Por aprobar',
     `<section class="cabeza"><h1>Por aprobar</h1>${pestanas('aprobar', lista.length)}</section>
 <section class="sec-lista">
-  ${lista.length ? lista.map((p) => tarjeta(p, { volver: 'aprobar' })).join('') : '<p class="vacio">No hay nada pendiente. Lo que la secretaria deje listo aparece aquí.</p>'}
+  ${lista.length ? lista.map((p) => tarjeta(p, { volver: 'aprobar' })).join('') : '<p class="vacio">Nada pendiente.</p>'}
 </section>`,
     { activo: 'secretaria', guion: '/secretaria.js' }
   );
@@ -125,9 +124,9 @@ const fechaDe = (utc) => new Intl.DateTimeFormat('es-CO', { timeZone: 'America/B
 const historial = ({ lista, gasto, pendientes }) =>
   pagina(
     'Historial de la secretaria',
-    `<section class="cabeza"><div><h1>Historial</h1><p class="sub">Gasto de IA de la secretaria: ${dolares(gasto.hoy)} hoy, ${dolares(gasto.mes)} este mes.</p></div>${pestanas('historial', pendientes)}</section>
+    `<section class="cabeza"><div><h1>Historial</h1><p class="sub">IA: ${dolares(gasto.hoy)} hoy · ${dolares(gasto.mes)} este mes</p></div>${pestanas('historial', pendientes)}</section>
 <section class="sec-lista">
-  ${lista.length ? lista.map((p) => `<div><p class="suave sec-fecha">${esc(fechaDe(p.resuelto))}</p>${tarjeta(p)}</div>`).join('') : '<p class="vacio">Todavía no hay nada. Aquí queda todo lo que apruebes, rechaces o envíes.</p>'}
+  ${lista.length ? lista.map((p) => `<div><p class="suave sec-fecha">${esc(fechaDe(p.resuelto))}</p>${tarjeta(p)}</div>`).join('') : '<p class="vacio">Sin historial.</p>'}
 </section>`,
     { activo: 'secretaria' }
   );

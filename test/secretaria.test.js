@@ -96,7 +96,7 @@ test('secretaria: si la app del taller lo frena, David decide hacerlo de todos m
   const falla = await s.aprobar(id);
   assert.equal(falla.estado, 'fallo');
   assert.equal(falla.resultado, 'Ya hay un gasto igual.');
-  assert.match(vistas.tarjeta(falla), /Hacerlo de todos modos/);
+  assert.match(vistas.tarjeta(falla), /Hacerlo igual/);
   assert.equal((await s.aprobar(id, { forzar: true })).estado, 'hecha');
   assert.equal(escrituras().at(-1)[2].forzar, true);
 });
