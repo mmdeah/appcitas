@@ -78,6 +78,32 @@ function abrir(archivo = ARCHIVO) {
       datos TEXT NOT NULL,                     -- JSON con el paso y lo que ya respondió
       actualizada TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    -- Secretaria: el chat con David. rol: david | secretaria | error | nota (avisos de la app para la IA) | corte (charla nueva)
+    CREATE TABLE IF NOT EXISTS secretaria_mensajes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      rol TEXT NOT NULL,
+      texto TEXT NOT NULL,
+      voz INTEGER NOT NULL DEFAULT 0,          -- 1 = dictado (o respuesta a algo dictado)
+      adjuntos TEXT,                           -- JSON: documentos para descargar
+      costo REAL NOT NULL DEFAULT 0,           -- en dólares, según OpenRouter
+      creado TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    -- Cambios y mensajes que propone la secretaria. Nada se ejecuta sin que David lo apruebe.
+    CREATE TABLE IF NOT EXISTS secretaria_propuestas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      mensaje INTEGER,                         -- mensaje del chat donde aparece la tarjeta
+      accion TEXT NOT NULL,
+      args TEXT NOT NULL,
+      tarjeta TEXT NOT NULL,                   -- lo que ve David (sale de los datos reales)
+      estado TEXT NOT NULL DEFAULT 'pendiente', -- pendiente | ejecutando | hecha | fallo | rechazada | retirada
+      resultado TEXT,
+      forzable INTEGER NOT NULL DEFAULT 0,     -- la app del taller lo frenó, pero permite hacerlo de todos modos
+      seguir INTEGER NOT NULL DEFAULT 0,       -- al resolverse, la secretaria continúa con lo que falta
+      creado TEXT NOT NULL DEFAULT (datetime('now')),
+      resuelto TEXT
+    );
+    CREATE INDEX IF NOT EXISTS secretaria_propuestas_por_estado ON secretaria_propuestas (estado, id);
   `);
 
   // Columnas agregadas después de la primera versión.

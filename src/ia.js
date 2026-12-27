@@ -135,7 +135,34 @@ function crearIA({ clave = process.env.OPENROUTER_API_KEY, modelo = process.env.
     return objeto ? JSON.parse(objeto[0]) : null;
   }
 
-  return { activa, extraer, redactar, json };
+  // Conversación con herramientas (la usa la secretaria). Devuelve { mensaje, costo }: el mensaje de la IA puede
+  // traer texto y/o tool_calls. "fijo" se guarda en caché (en los Claude) para que cada paso cueste menos.
+  async function conversar({ fijo, variable, mensajes, herramientas, responderYa = false }) {
+    const r = await pedir({
+      model: modelo,
+      max_tokens: 6000,
+      usage: { include: true },
+      messages: [
+        {
+          role: 'system',
+          content: [
+            { type: 'text', text: fijo, ...(/claude/i.test(String(modelo)) ? { cache_control: { type: 'ephemeral' } } : {}) },
+            { type: 'text', text: variable },
+          ],
+        },
+        ...mensajes,
+      ],
+      tools: herramientas,
+      ...(responderYa ? { tool_choice: 'none' } : {}),
+    });
+    if (!r.ok) throw new Error(`OpenRouter respondió ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    const datos = await r.json();
+    const mensaje = datos?.choices?.[0]?.message;
+    if (!mensaje) throw new Error(`OpenRouter no devolvió respuesta: ${JSON.stringify(datos?.error || {}).slice(0, 200)}`);
+    return { mensaje, costo: Number(datos.usage?.cost) || 0 };
+  }
+
+  return { activa, extraer, redactar, json, conversar };
 }
 
 module.exports = { crearIA, instrucciones };

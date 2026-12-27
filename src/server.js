@@ -23,6 +23,9 @@ const vistasBot = require('./vistas-bot');
 const { crearAjustes } = require('./ajustes');
 const { crearSimulador } = require('./simulador');
 const { instrucciones: instruccionesIA } = require('./agente');
+const { crearTaller, ErrorTaller } = require('./taller');
+const { crearSecretaria } = require('./secretaria');
+const vistasSecretaria = require('./vistas-secretaria');
 
 const CLAVE = process.env.ADMIN_PASSWORD;
 const SECRETO = process.env.SESSION_SECRET;
@@ -102,7 +105,25 @@ if (reprogramaciones.activo) {
   setInterval(() => reprogramaciones.revisar(), 2 * 60 * 1000).unref();
   reprogramaciones.revisar();
 }
+// Mueve una cita y, si vino del bot, deja una nota en el lead de Kommo con el cambio.
+function moverCita(id, datos, opciones) {
+  const { antes, cita } = agenda.reprogramar(id, datos, opciones);
+  if (cita.kommo_lead && kommo.activo) {
+    kommo
+      .nota(cita.kommo_lead, `Cita #${cita.id} reprogramada: antes ${fechaLarga(antes.fecha)} a las ${horaCorta(antes.hora)}, ahora ${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}`)
+      .catch((err) => console.warn('Kommo: no pude dejar la nota de reprogramación', cita.kommo_lead, err.message));
+  }
+  return { antes, cita };
+}
+// Secretaria: puede usar otro modelo que el bot (SECRETARIA_MODEL); si no se pone, usa el mismo.
+const taller = crearTaller();
+const secretaria = crearSecretaria({
+  db, taller, agenda, moverCita,
+  ia: crearIA({ modelo: process.env.SECRETARIA_MODEL || process.env.OPENROUTER_MODEL, espera: 90000, intentos: 2 }),
+});
+console.log(taller.activo ? 'Secretaria conectada a la app del taller.' : 'Secretaria sin la app del taller (variables TALLER_API_URL y TALLER_API_KEY): solo ve la agenda.');
 const CSS = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.css'));
+const JS_SECRETARIA = fs.readFileSync(path.join(__dirname, '..', 'public', 'secretaria.js'));
 
 const CABECERAS = {
   'Content-Security-Policy':
@@ -343,6 +364,63 @@ async function atender(req, res) {
     return html(res, 200, vistasBot.botConversacion({ lead, eventos }));
   }
 
+  // ---------- Secretaria ----------
+  if (ruta === '/secretaria.js' && metodo === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end(JS_SECRETARIA);
+  }
+  if (ruta === '/secretaria' || ruta.startsWith('/secretaria/')) {
+    const enVivo = (req.headers.accept || '').includes('application/json'); // la página lo pide con JavaScript
+    const pendientes = () => secretaria.pendientes().length;
+    if (metodo === 'GET' && ruta === '/secretaria') {
+      return html(res, 200, vistasSecretaria.chat({ mensajes: secretaria.chat(), estado: secretaria.estado(), pendientes: pendientes(), error: url.searchParams.get('error'), corregir: Number(url.searchParams.get('corregir')) || 0 }));
+    }
+    if (metodo === 'GET' && ruta === '/secretaria/novedades') {
+      const mensajes = secretaria.chat(Number(url.searchParams.get('desde')) || 0);
+      return json(res, 200, { ...secretaria.estado(), pendientes: pendientes(), mensajes: mensajes.map((m) => ({ id: m.id, html: vistasSecretaria.mensaje(m), hablar: m.rol === 'secretaria' && m.voz ? vistasSecretaria.paraVoz(m.texto) : '' })) });
+    }
+    if (metodo === 'GET' && ruta === '/secretaria/aprobar') return html(res, 200, vistasSecretaria.porAprobar({ lista: secretaria.pendientes() }));
+    if (metodo === 'GET' && ruta === '/secretaria/historial') return html(res, 200, vistasSecretaria.historial({ lista: secretaria.resueltas(), gasto: secretaria.gasto(), pendientes: pendientes() }));
+    if (metodo === 'POST' && ruta === '/secretaria/mensaje') {
+      const datos = await leerFormulario(req);
+      const r = secretaria.enviar(datos.texto, { voz: datos.voz === '1' });
+      if (enVivo) return json(res, r.ok ? 200 : 409, r);
+      return ir(res, r.ok ? '/secretaria#final' : `/secretaria?error=${encodeURIComponent(r.error)}#final`);
+    }
+    if (metodo === 'POST' && ruta === '/secretaria/nueva') {
+      secretaria.nueva();
+      return ir(res, '/secretaria');
+    }
+    const dePropuesta = ruta.match(/^\/secretaria\/propuestas\/(\d+)\/(aprobar|forzar|rechazar|enviado|texto)$/);
+    if (metodo === 'POST' && dePropuesta) {
+      const id = Number(dePropuesta[1]);
+      const { texto, volver } = await leerFormulario(req);
+      const p = await {
+        aprobar: () => secretaria.aprobar(id),
+        forzar: () => secretaria.aprobar(id, { forzar: true }),
+        rechazar: () => secretaria.rechazar(id),
+        enviado: () => secretaria.enviado(id, texto),
+        texto: () => secretaria.guardarTexto(id, texto),
+      }[dePropuesta[2]]();
+      if (!p) return html(res, 404, vistas.noEncontrado());
+      if (enVivo) return json(res, 200, { html: vistasSecretaria.tarjeta(p), pendientes: pendientes(), trabajando: secretaria.estado().trabajando });
+      return ir(res, volver === 'aprobar' ? '/secretaria/aprobar' : `/secretaria#p${id}`);
+    }
+    const deDocumento = ruta.match(/^\/secretaria\/documento\/([\w-]{1,40})\/(cotizacion|cuenta_cobro|reporte)$/);
+    if (metodo === 'GET' && deDocumento) {
+      try {
+        const pdf = await taller.pdf(deDocumento[1], deDocumento[2]);
+        const placa = String(url.searchParams.get('placa') || deDocumento[1]).replace(/[^\w-]/g, '').slice(0, 12);
+        res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${deDocumento[2]}_${placa}.pdf"`, 'X-Content-Type-Options': 'nosniff' });
+        return res.end(pdf);
+      } catch (err) {
+        if (!(err instanceof ErrorTaller)) throw err;
+        return ir(res, `/secretaria?error=${encodeURIComponent(err.message)}`);
+      }
+    }
+    return html(res, 404, vistas.noEncontrado());
+  }
+
   if (metodo === 'GET' && ruta === '/exportar') {
     const copia = { exportado: new Date().toISOString(), ...agenda.exportar() };
     res.writeHead(200, {
@@ -378,14 +456,8 @@ async function atender(req, res) {
     if (metodo === 'POST' && deCita[2] === '/reprogramar') {
       const datos = await leerFormulario(req);
       try {
-        const { antes, cita: movida } = agenda.reprogramar(cita.id, { fecha: datos.fecha, hora: datos.hora }, { forzar: datos.forzar === 'on' });
+        const { cita: movida } = moverCita(cita.id, { fecha: datos.fecha, hora: datos.hora }, { forzar: datos.forzar === 'on' });
         const cuando = `${fechaLarga(movida.fecha)} a las ${horaCorta(movida.hora)}`;
-        // Si la cita vino del bot, queda una nota en el lead de Kommo con el cambio.
-        if (movida.kommo_lead && kommo.activo) {
-          kommo
-            .nota(movida.kommo_lead, `Cita #${movida.id} reprogramada: antes ${fechaLarga(antes.fecha)} a las ${horaCorta(antes.hora)}, ahora ${cuando}`)
-            .catch((err) => console.warn('Kommo: no pude dejar la nota de reprogramación', movida.kommo_lead, err.message));
-        }
         return ir(res, `/citas/${cita.id}?aviso=${encodeURIComponent(`Cita reprogramada para el ${cuando}`)}`);
       } catch (err) {
         if (!(err instanceof ErrorAgenda)) throw err;

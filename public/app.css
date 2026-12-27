@@ -398,3 +398,61 @@ details.peligro p { margin: 8px 0; color: var(--suave); font-size: 0.9rem; }
   .burbuja { max-width: 92%; }
   .chat { max-height: none; }
 }
+
+/* ---------- Secretaria ---------- */
+.sec-chat, .sec-lista, .sec-pie { width: 100%; max-width: 760px; margin-inline: auto; }
+.sec-chat, .sec-lista { display: flex; flex-direction: column; gap: 14px; }
+.sec-chat { flex: 1; }
+main:has(.sec-chat) { min-height: 100dvh; padding-bottom: 0; }
+.sec-turno { display: flex; flex-direction: column; gap: 10px; }
+.sec-turno .burbuja { display: block; font-size: 1rem; line-height: 1.5; }
+.burbuja.david { align-self: flex-end; background: var(--acento); color: var(--sobre-acento); border-bottom-right-radius: 4px; white-space: pre-wrap; }
+.sec-turno .burbuja.cliente { background: var(--tarjeta); border: 1px solid var(--linea); }
+.burbuja.error { align-self: flex-start; background: var(--mal-tenue); color: var(--mal); }
+.sec-vacio { display: flex; flex-direction: column; gap: 6px; padding: 8vh 0 4vh; text-align: center; max-width: 46ch; margin-inline: auto; }
+.cuenta { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--naranja); color: var(--tarjeta); font-size: 0.78rem; text-align: center; }
+.cuenta[hidden], .sec-ejemplos[hidden], .sec-mic[hidden], #opcion-voz[hidden] { display: none; }
+
+.sec-pie { position: sticky; bottom: 0; background: var(--fondo); padding: 10px 0 14px; display: flex; flex-direction: column; gap: 8px; z-index: 3; }
+.sec-estado { min-height: 1.4em; font-size: 0.9rem; color: var(--suave); }
+.sec-ejemplos { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.sec-ejemplos .chip-boton { font-size: 0.9rem; padding: 9px 14px; }
+.sec-enviar { display: flex; gap: 8px; align-items: flex-end; margin: 0; }
+.sec-enviar textarea { flex: 1; min-width: 0; min-height: 52px; resize: none; padding: 14px; border: 1px solid var(--linea); border-radius: 16px; background: var(--tarjeta); color: var(--tinta); font: inherit; }
+.sec-enviar .boton { min-height: 52px; border-radius: 16px; }
+.sec-mic { flex: none; display: inline-grid; place-items: center; width: 60px; height: 60px; margin-bottom: -4px; border: 0; border-radius: 50%; background: var(--acento); color: var(--sobre-acento); cursor: pointer; }
+.sec-mic .ico { width: 28px; height: 28px; }
+.sec-mic.escuchando { background: var(--rojo); color: var(--tarjeta); }
+.sec-opciones { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 16px; font-size: 0.86rem; color: var(--suave); }
+.sec-opciones form { margin: 0; }
+
+.propuesta { margin: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--linea); border-radius: 14px; background: var(--tarjeta); scroll-margin-top: 16px; }
+.propuesta.pendiente { border-color: var(--naranja); }
+.propuesta.mal { border-color: var(--mal); }
+.chip.pendiente { background: var(--naranja-tenue); color: var(--naranja); }
+.alerta.ojo { background: var(--naranja-tenue); color: var(--naranja); }
+.prop-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.prop-datos { margin: 0; display: flex; flex-direction: column; }
+.prop-datos div { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; border-top: 1px solid var(--linea); }
+.prop-datos dt { color: var(--suave); min-width: 0; overflow-wrap: anywhere; }
+.prop-datos dd { margin: 0; text-align: right; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.prop-datos s { color: var(--suave); }
+.prop-nota, .sec-fecha { font-size: 0.86rem; }
+.sec-fecha { margin-bottom: 4px; }
+.prop-mensaje { white-space: pre-wrap; overflow-wrap: anywhere; }
+.propuesta textarea { width: 100%; padding: 12px; border: 1px solid var(--linea); border-radius: 10px; background: var(--hundido); color: var(--tinta); font: inherit; resize: vertical; }
+.propuesta .boton:disabled { opacity: 0.55; cursor: default; }
+.sec-turno .boton { min-height: 44px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sec-mic.escuchando { animation: escuchar 1.4s ease-in-out infinite; }
+}
+@keyframes escuchar { 0%, 100% { box-shadow: 0 0 0 0 var(--rojo-tenue); } 50% { box-shadow: 0 0 0 10px var(--rojo-tenue); } }
+
+@media (max-width: 760px) {
+  .nav form { flex: 1; min-width: 0; }
+  .nav-item { width: auto; flex: 1; min-width: 0; }
+  .nav form .nav-item { width: 100%; }
+  main:has(.sec-chat) { min-height: calc(100dvh - 68px - env(safe-area-inset-bottom)); }
+  .sec-pie { bottom: calc(64px + env(safe-area-inset-bottom)); padding-bottom: 10px; }
+}

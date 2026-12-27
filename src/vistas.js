@@ -1,4 +1,4 @@
-// Páginas HTML de la app. Sin plantillas ni JavaScript en el navegador: solo HTML y formularios.
+// Páginas HTML de la app. Sin plantillas ni JavaScript en el navegador (solo la Secretaria lo usa, para la voz).
 
 const config = require('../config');
 const { fechaLarga, horaCorta, MESES } = require('./fechas');
@@ -43,10 +43,11 @@ const ICONO = {
   atras: '<path d="M15 6l-6 6 6 6"/>',
   adelante: '<path d="M9 6l6 6-6 6"/>',
   bot: '<path d="M12 3v3M8 8h8a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3zM9.5 13h.01M14.5 13h.01M10 16.5h4"/>',
+  microfono: '<path d="M12 4a3 3 0 0 1 3 3v4a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v3M9 20h6"/>',
 };
 const icono = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONO[n]}</svg>`;
 
-function pagina(titulo, cuerpo, { sesion = true, activo = '' } = {}) {
+function pagina(titulo, cuerpo, { sesion = true, activo = '', guion = '' } = {}) {
   const item = (href, nombre, ico, clave) =>
     `<a class="nav-item${activo === clave ? ' activo' : ''}" href="${href}" title="${nombre}">${icono(ico)}<span>${nombre}</span></a>`;
   return `<!doctype html>
@@ -56,7 +57,7 @@ function pagina(titulo, cuerpo, { sesion = true, activo = '' } = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f1a33">
 <title>${esc(titulo)} · Agenda del taller</title>
-<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/app.css">${guion ? `\n<script src="${guion}" defer></script>` : ''}
 </head>
 <body${sesion ? ' class="con-menu"' : ''}>
 ${
@@ -66,6 +67,7 @@ ${
   <nav class="nav" aria-label="Menú">
     ${item('/calendario', 'Calendario', 'calendario', 'calendario')}
     ${item('/citas/nueva', 'Nueva cita', 'mas', 'nueva')}
+    ${item('/secretaria', 'Secretaria', 'microfono', 'secretaria')}
     ${item('/bot', 'Bot', 'bot', 'bot')}
     ${item('/exportar', 'Copia', 'bajar', 'copia')}
     <form method="post" action="/salir" class="nav-salir"><button class="nav-item" type="submit" title="Salir">${icono('salir')}<span>Salir</span></button></form>

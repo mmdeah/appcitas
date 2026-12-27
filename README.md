@@ -64,6 +64,24 @@ Si el paso **Agendar cita** se pone con **Paso = `seguir`** justo después del m
 
 La IA de OpenRouter (`OPENROUTER_API_KEY` y `OPENROUTER_MODEL` en Railway) solo ayuda a leer el mensaje; nunca decide cupos. Sin IA, la app lee con reglas la placa, el día y la hora, y pregunta el resto dato por dato. El JSON del bot principal con este recorrido queda en `dist/bot-principal.json`: un solo botón (Quiero agendar), pausa "hasta recibir mensaje" (`waits` con `source: message`) y la agenda se llama con `widget_request` en un paso de código personalizado, porque los bloques de widget solo funcionan si se crean en el editor visual.
 
+## Secretaria
+
+Página **Secretaria** de la app: David le habla (en Chrome) o le escribe, y ella consulta la app que administra el taller (por su API `/api/agent`) y la agenda de citas.
+
+- **Consultar** no pide permiso. Cualquier **cambio** queda como una tarjeta que David aprueba, rechaza o corrige; la IA no tiene forma de guardar nada sola, y no hay herramientas para borrar.
+- La tarjeta muestra los datos reales de la app del taller, no lo que diga la IA.
+- Los **mensajes a clientes** se abren en WhatsApp con un enlace wa.me: los envía David. Los PDF se descargan y se adjuntan a mano.
+
+Variables en Railway:
+
+| Variable | Para qué |
+|---|---|
+| `TALLER_API_URL` | Dirección del servidor de la app del taller |
+| `TALLER_API_KEY` | La misma llave que `AGENT_API_KEY` en ese servidor |
+| `SECRETARIA_MODEL` | Opcional: otro modelo de OpenRouter solo para la secretaria (si falta, usa `OPENROUTER_MODEL`) |
+
+El código está en `src/secretaria.js` (conversación y aprobaciones), `src/secretaria-herramientas.js` (qué sabe hacer), `src/taller.js` (conexión) y `public/secretaria.js` (voz).
+
 ## Copia de seguridad
 
 Al final del calendario está el enlace **Descargar copia de todas las citas (JSON)**. Descárgala de vez en cuando.
