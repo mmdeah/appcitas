@@ -49,10 +49,11 @@
   const mic = $('mic');
   const leer = $('leer');
   const estado = $('estado');
+  const botonEnviar = $('boton-enviar');
   const decir = (t) => { estado.textContent = t; };
   const alFinal = () => scrollTo(0, document.documentElement.scrollHeight);
   const ultimo = () => Number(chat.lastElementChild?.dataset.id) || 0;
-  const ajustar = () => { caja.style.height = 'auto'; caja.style.height = `${Math.min(caja.scrollHeight + 2, 160)}px`; }; // +2 por los bordes
+  const ajustar = () => { caja.style.height = 'auto'; caja.style.height = `${Math.min(caja.scrollHeight + 2, 240)}px`; }; // +2 por los bordes
 
   // ---------- Voz de la secretaria ----------
   const puedeLeer = 'speechSynthesis' in window;
@@ -113,6 +114,7 @@
       if (!r.ok) return decir(r.error);
       caja.value = '';
       dictado = false;
+      botonEnviar.classList.add('secundario');
       ajustar();
       decir('Pensando…');
       vigilar();
@@ -120,11 +122,11 @@
       decir('No se pudo enviar. Revisa la conexión.');
     }
   }
+  let escucha = null; // dictado en curso
   let dictado = false; // lo que hay en la caja se dictó
-  $('enviar').addEventListener('submit', (e) => { e.preventDefault(); frenarEnvio(); enviar(caja.value, dictado); });
+  $('enviar').addEventListener('submit', (e) => { e.preventDefault(); if (escucha) return escucha.stop(); enviar(caja.value, dictado); });
   $('ejemplos').addEventListener('submit', (e) => { e.preventDefault(); enviar(e.submitter.value, false); });
-  caja.addEventListener('input', () => { frenarEnvio(); ajustar(); });
-  caja.addEventListener('focus', () => frenarEnvio());
+  caja.addEventListener('input', ajustar);
   caja.addEventListener('keydown', (e) => {
     // En el computador, Enter envía; en el celular hace una línea nueva.
     if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer: fine)').matches) { e.preventDefault(); $('enviar').requestSubmit(); }
@@ -143,24 +145,15 @@
 
   // ---------- Dictado ----------
   const Reconocedor = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let envio = null; // cuenta regresiva antes de enviar lo dictado
-  function frenarEnvio() {
-    if (!envio) return;
-    clearTimeout(envio);
-    envio = null;
-    decir('');
-  }
   alFinal();
   if (!Reconocedor) {
     decir('Este navegador no permite dictar. Ábrela en Chrome para hablarle.');
     return;
   }
   mic.hidden = false;
-  let escucha = null;
   const pintar = (activo) => { mic.classList.toggle('escuchando', activo); mic.setAttribute('aria-pressed', String(activo)); };
   mic.addEventListener('click', () => {
     if (puedeLeer) speechSynthesis.cancel();
-    frenarEnvio();
     if (escucha) return escucha.stop();
     const antes = caja.value.trim(); // si ya había algo, se sigue dictando a continuación
     let oido = '';
@@ -182,8 +175,9 @@
       pintar(false);
       if (!oido) return decir(falla);
       dictado = true;
-      decir('Lo envío en 2 segundos. Toca el micrófono para seguir hablando o el texto para corregir.');
-      envio = setTimeout(() => { envio = null; enviar(caja.value, true); }, 2000);
+      // Nunca se envía solo: David lee lo que se entendió y toca Enviar.
+      botonEnviar.classList.remove('secundario');
+      decir('Revisa el texto. Si está bien, toca Enviar; si no, corrígelo o toca el micrófono para agregar más.');
     };
     try {
       escucha.start();
